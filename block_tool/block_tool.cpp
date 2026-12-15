@@ -1,6 +1,8 @@
 ﻿#include "stdafx.h"
 #include "blocks_modify_cmd.h"
 #include "mask_attributes_cmd.h"
+#include "blocks_export_cmd.h"
+#include "blocks_import_cmd.h"
 
 #include <rxregsvc.h>
 #include <aced.h>
@@ -20,6 +22,16 @@ static void block_tool_init(void)
                             L"ENTROTOOLS_MASK_ATTRIBUTES",
                             ACRX_CMD_TRANSPARENT | ACRX_CMD_USEPICKSET,
                             mask_attributes);
+    acedRegCmds->addCommand(kBlockToolGroup,
+                            L"_ENTROTOOLS_BLOCKS_EXPORT",
+                            L"ENTROTOOLS_BLOCKS_EXPORT",
+                            ACRX_CMD_TRANSPARENT | ACRX_CMD_USEPICKSET,
+                            blocks_export_cmd);
+    acedRegCmds->addCommand(kBlockToolGroup,
+                            L"_ENTROTOOLS_BLOCKS_IMPORT",
+                            L"ENTROTOOLS_BLOCKS_IMPORT",
+                            ACRX_CMD_TRANSPARENT | ACRX_CMD_USEPICKSET,
+                            blocks_import_cmd);
 }
 
 static void block_tool_unload(void)

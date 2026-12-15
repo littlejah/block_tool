@@ -33,6 +33,21 @@
     <ClCompile Include="stdafx.cpp">
       <Filter>Исходные файлы</Filter>
     </ClCompile>
+    <ClCompile Include="block_csv.cpp">
+      <Filter>Исходные файлы</Filter>
+    </ClCompile>
+    <ClCompile Include="blocks_export_cmd.cpp">
+      <Filter>Исходные файлы</Filter>
+    </ClCompile>
+    <ClCompile Include="blocks_import_cmd.cpp">
+      <Filter>Исходные файлы</Filter>
+    </ClCompile>
+    <ClCompile Include="BlocksExportForm.cpp">
+      <Filter>Исходные файлы</Filter>
+    </ClCompile>
+    <ClCompile Include="BlocksImportForm.cpp">
+      <Filter>Исходные файлы</Filter>
+    </ClCompile>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="blocks_modify_cmd.h">
@@ -50,12 +65,33 @@
     <ClInclude Include="resource.h">
       <Filter>Заголовочные файлы</Filter>
     </ClInclude>
+    <ClInclude Include="block_csv.h">
+      <Filter>Заголовочные файлы</Filter>
+    </ClInclude>
+    <ClInclude Include="blocks_export_cmd.h">
+      <Filter>Заголовочные файлы</Filter>
+    </ClInclude>
+    <ClInclude Include="blocks_import_cmd.h">
+      <Filter>Заголовочные файлы</Filter>
+    </ClInclude>
     <QtMoc Include="BlocksModifyForm.h">
+      <Filter>Формы</Filter>
+    </QtMoc>
+    <QtMoc Include="BlocksExportForm.h">
+      <Filter>Формы</Filter>
+    </QtMoc>
+    <QtMoc Include="BlocksImportForm.h">
       <Filter>Формы</Filter>
     </QtMoc>
   </ItemGroup>
   <ItemGroup>
     <QtUic Include="BlocksModifyForm.ui">
+      <Filter>Формы</Filter>
+    </QtUic>
+    <QtUic Include="BlocksExportForm.ui">
+      <Filter>Формы</Filter>
+    </QtUic>
+    <QtUic Include="BlocksImportForm.ui">
       <Filter>Формы</Filter>
     </QtUic>
   </ItemGroup>

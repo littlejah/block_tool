@@ -507,13 +507,23 @@
     <ClCompile Include="block_tool.cpp" />
     <ClCompile Include="blocks_modify_cmd.cpp" />
     <ClCompile Include="BlocksModifyForm.cpp" />
+    <ClCompile Include="block_csv.cpp" />
+    <ClCompile Include="blocks_export_cmd.cpp" />
+    <ClCompile Include="blocks_import_cmd.cpp" />
+    <ClCompile Include="BlocksExportForm.cpp" />
+    <ClCompile Include="BlocksImportForm.cpp" />
     <ClCompile Include="mask_attributes_cmd.cpp" />
     <ClCompile Include="resbufutils.cpp" />
     <ClInclude Include="blocks_modify_cmd.h" />
+    <ClInclude Include="block_csv.h" />
+    <ClInclude Include="blocks_export_cmd.h" />
+    <ClInclude Include="blocks_import_cmd.h" />
     <ClInclude Include="mask_attributes_cmd.h" />
     <ClInclude Include="resbufutils.h" />
     <ClInclude Include="resource.h" />
     <QtMoc Include="BlocksModifyForm.h" />
+    <QtMoc Include="BlocksExportForm.h" />
+    <QtMoc Include="BlocksImportForm.h" />
     <ClInclude Include="stdafx.h" />
     <ClCompile Include="stdafx.cpp">
       <PrecompiledHeader Condition="'$(Configuration)|$(Platform)' == 'Debug|x64'">Create</PrecompiledHeader>
@@ -528,6 +538,8 @@
   </ItemGroup>
   <ItemGroup>
     <QtUic Include="BlocksModifyForm.ui" />
+    <QtUic Include="BlocksExportForm.ui" />
+    <QtUic Include="BlocksImportForm.ui" />
   </ItemGroup>
   <ItemGroup>
     <ResourceCompile Include="block_tool.rc" />
