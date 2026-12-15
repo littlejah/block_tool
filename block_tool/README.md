@@ -1,2 +1,3 @@
 # block_tool
-entro tools
+
+Описание модуля — в [README](../README.md) в корне репозитория.
