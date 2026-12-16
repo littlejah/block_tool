@@ -34,7 +34,6 @@ BlocksImportForm::BlocksImportForm(const QString& preferredName, QWidget* parent
     , m_previewModel(NULL)
     , m_separator(QLatin1String(";"))
     , m_cp1251(false)
-    , m_useDwg(false)
 {
     ui.setupUi(this);
 
@@ -53,6 +52,8 @@ BlocksImportForm::BlocksImportForm(const QString& preferredName, QWidget* parent
 
     connect(ui.BlockNameCombo, QOverload<int>::of(&QComboBox::currentIndexChanged),
             this, &BlocksImportForm::BlockNameChanged);
+    connect(ui.SourceModel, &QRadioButton::clicked, this, &BlocksImportForm::SourceChanged);
+    connect(ui.SourceFile, &QRadioButton::clicked, this, &BlocksImportForm::SourceChanged);
     connect(ui.DynPropsCheck, &QCheckBox::toggled, this, &BlocksImportForm::DynPropsToggled);
     connect(ui.SeparatorSemi, &QRadioButton::clicked, this, &BlocksImportForm::DelimiterChanged);
     connect(ui.SeparatorComma, &QRadioButton::clicked, this, &BlocksImportForm::DelimiterChanged);
@@ -71,6 +72,7 @@ BlocksImportForm::BlocksImportForm(const QString& preferredName, QWidget* parent
     connect(ui.CloseBtn, &QPushButton::clicked, this, &BlocksImportForm::CloseClicked);
 
     ApplyFormat();
+    UpdateSourceUi();
     FillBlocks(preferredName);
     ReloadSchema();
 }
@@ -79,21 +81,24 @@ BlocksImportForm::~BlocksImportForm()
 {
 }
 
-// Перечитывает комбо, не трогая схему. После импорта нового блока из DWG имя
-// появляется в списке, а выбранный файл по-прежнему остаётся источником полей.
+// Комбо блоков текущего чертежа. preferredName — предвыделение или прежний выбор.
 void BlocksImportForm::FillBlocks(const QString& preferredName)
 {
     const QString current = preferredName.isEmpty() ? ui.BlockNameCombo->currentText() : preferredName;
+    FillBlockCombo(block_csv_block_names(), current);
+}
+
+// Общее заполнение комбо. Сигналы глушатся, чтобы смена пункта не перечитывала схему дважды.
+void BlocksImportForm::FillBlockCombo(const QStringList& names, const QString& preferredName)
+{
     ui.BlockNameCombo->blockSignals(true);
     ui.BlockNameCombo->clear();
-
-    const QStringList names = block_csv_block_names();
     ui.BlockNameCombo->addItems(names);
 
     int index = -1;
     for (int i = 0; i < names.size(); ++i)
     {
-        if (QString::compare(names.at(i), current, Qt::CaseInsensitive) == 0)
+        if (QString::compare(names.at(i), preferredName, Qt::CaseInsensitive) == 0)
         {
             index = i;
             break;
@@ -104,6 +109,22 @@ void BlocksImportForm::FillBlocks(const QString& preferredName)
 
     ui.BlockNameCombo->setCurrentIndex(index);
     ui.BlockNameCombo->blockSignals(false);
+}
+
+bool BlocksImportForm::FromFile() const
+{
+    return ui.SourceFile->isChecked();
+}
+
+// Поля DWG доступны только в режиме «Из файла». В режиме «Из модели» путь помнится,
+// но определение читается из текущего чертежа.
+void BlocksImportForm::UpdateSourceUi()
+{
+    const bool fromFile = FromFile();
+    ui.DwgLabel->setEnabled(fromFile);
+    ui.DwgPath->setEnabled(fromFile);
+    ui.DwgBrowseBtn->setEnabled(fromFile);
+    ui.DwgClearBtn->setEnabled(fromFile);
 }
 
 void BlocksImportForm::ApplyFormat()
@@ -127,41 +148,33 @@ void BlocksImportForm::ApplyFormat()
     m_cp1251 = ui.EncodingCP1251->isChecked();
 }
 
-// Пока выбран годный DWG, имя берётся из файла, даже если в комбо другой блок.
-// Очистка файла возвращает источник на комбо.
+// Имя всегда берётся из комбо: в режиме файла комбо заполнен определениями DWG.
 QString BlocksImportForm::SourceBlockName() const
 {
-    if (m_useDwg && !m_dwgBlockName.isEmpty())
-        return m_dwgBlockName;
     return ui.BlockNameCombo->currentText();
 }
 
-// Схема заново читается при смене блока, флажка свойств и файла DWG.
-// Негодный DWG (нет блока или их несколько) сбрасывается, и схема берётся из комбо.
-// CSV при этом перечитывается, чтобы заголовки заново легли на новый набор полей.
+// Схема заново читается при смене источника, блока, флажка свойств и файла DWG.
+// Несколько определений в DWG не ошибка: читается то, что выбрано в комбо.
+// CSV перечитывается, чтобы заголовки легли на новый набор полей.
 void BlocksImportForm::ReloadSchema()
 {
     m_fields.clear();
     QString error;
     const bool dyn = ui.DynPropsCheck->isChecked();
+    const QString name = ui.BlockNameCombo->currentText();
 
-    if (m_useDwg)
+    if (FromFile())
     {
-        if (!block_csv_schema_from_dwg(m_dwgPath, dyn, m_dwgBlockName, m_fields, error))
+        if (!m_dwgPath.isEmpty() && !name.isEmpty()
+            && !block_csv_schema_from_dwg(m_dwgPath, name, dyn, m_fields, error))
         {
             QMessageBox::warning(this, QString::fromStdWString(L"Импорт блоков"), error);
-            m_useDwg = false;
-            m_dwgPath.clear();
-            m_dwgBlockName.clear();
-            ui.DwgPath->clear();
         }
     }
-
-    if (!m_useDwg)
+    else if (!name.isEmpty())
     {
-        const QString name = ui.BlockNameCombo->currentText();
-        if (!name.isEmpty())
-            block_csv_schema_from_drawing(name, dyn, m_fields, error);
+        block_csv_schema_from_drawing(name, dyn, m_fields, error);
     }
 
     ReloadCsv();
@@ -259,9 +272,9 @@ void BlocksImportForm::FillPreview()
             hasDyn = true;
     }
 
-    const QString source = m_useDwg
-        ? QString::fromStdWString(L"файл, блок %1").arg(m_dwgBlockName)
-        : QString::fromStdWString(L"чертёж, блок %1").arg(ui.BlockNameCombo->currentText());
+    const QString source = FromFile()
+        ? QString::fromStdWString(L"файл, блок %1").arg(ui.BlockNameCombo->currentText())
+        : QString::fromStdWString(L"модель, блок %1").arg(ui.BlockNameCombo->currentText());
     const int skipped = m_importRows.size() - accepted;
     QString info = QString::fromStdWString(L"Определение: %1. Строк: %2, к вставке: %3, пропущено: %4. Координат назначено: %5")
                        .arg(source)
@@ -274,12 +287,35 @@ void BlocksImportForm::FillPreview()
     ui.InfoLabel->setText(info);
 }
 
-// Пока активен DWG, комбо на схему не влияет: определение уже прочитано из файла.
+// И в модели, и в файле комбо выбирает определение, с которого читаются атрибуты и свойства.
 void BlocksImportForm::BlockNameChanged(int index)
 {
     Q_UNUSED(index);
-    if (!m_useDwg)
-        ReloadSchema();
+    ReloadSchema();
+}
+
+// «Из модели» — комбо текущего чертежа, файл не используется.
+// «Из файла» — комбо заполняется всеми именованными блоками уже выбранного DWG.
+void BlocksImportForm::SourceChanged()
+{
+    UpdateSourceUi();
+    if (FromFile())
+    {
+        QStringList names;
+        if (!m_dwgPath.isEmpty())
+        {
+            QString error;
+            names = block_csv_dwg_block_names(m_dwgPath, error);
+            if (names.isEmpty() && !error.isEmpty())
+                QMessageBox::warning(this, QString::fromStdWString(L"Импорт блоков"), error);
+        }
+        FillBlockCombo(names, ui.BlockNameCombo->currentText());
+    }
+    else
+    {
+        FillBlocks(ui.BlockNameCombo->currentText());
+    }
+    ReloadSchema();
 }
 
 void BlocksImportForm::DynPropsToggled(bool checked)
@@ -316,17 +352,23 @@ void BlocksImportForm::BrowseDwgClicked()
         return;
 
     m_dwgPath = path;
-    m_useDwg = true;
     ui.DwgPath->setText(path);
+
+    QString error;
+    const QStringList names = block_csv_dwg_block_names(path, error);
+    if (names.isEmpty() && !error.isEmpty())
+        QMessageBox::warning(this, QString::fromStdWString(L"Импорт блоков"), error);
+
+    const QString keep = ui.BlockNameCombo->currentText();
+    FillBlockCombo(names, keep);
     ReloadSchema();
 }
 
 void BlocksImportForm::ClearDwgClicked()
 {
-    m_useDwg = false;
     m_dwgPath.clear();
-    m_dwgBlockName.clear();
     ui.DwgPath->clear();
+    FillBlockCombo(QStringList(), QString());
     ReloadSchema();
 }
 
@@ -369,7 +411,7 @@ void BlocksImportForm::ImportClicked()
     int inserted = 0;
     int skipped = 0;
     QString error;
-    const QString dwg = m_useDwg ? m_dwgPath : QString();
+    const QString dwg = FromFile() ? m_dwgPath : QString();
     if (!block_csv_insert_rows(SourceBlockName(), dwg, m_importRows, inserted, skipped, error))
     {
         QMessageBox::warning(this, QString::fromStdWString(L"Импорт блоков"), error);
@@ -385,7 +427,8 @@ void BlocksImportForm::ImportClicked()
     if (acDocManager != NULL && acDocManager->curDocument() != NULL)
         acDocManager->sendStringToExecute(acDocManager->curDocument(), L"_regen\n", false, true);
 
-    FillBlocks(SourceBlockName());
+    if (!FromFile())
+        FillBlocks(SourceBlockName());
 }
 
 void BlocksImportForm::CloseClicked()

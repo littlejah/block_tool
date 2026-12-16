@@ -23,6 +23,30 @@
    <item>
     <layout class="QHBoxLayout" name="headerLayout">
      <item>
+      <widget class="QLabel" name="SourceLabel">
+       <property name="text">
+        <string>Определение:</string>
+       </property>
+      </widget>
+     </item>
+     <item>
+      <widget class="QRadioButton" name="SourceModel">
+       <property name="text">
+        <string>Из модели</string>
+       </property>
+       <property name="checked">
+        <bool>true</bool>
+       </property>
+      </widget>
+     </item>
+     <item>
+      <widget class="QRadioButton" name="SourceFile">
+       <property name="text">
+        <string>Из файла</string>
+       </property>
+      </widget>
+     </item>
+     <item>
       <widget class="QLabel" name="BlockNameLabel">
        <property name="text">
         <string>Блок:</string>

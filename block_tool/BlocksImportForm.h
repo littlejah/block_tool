@@ -6,8 +6,9 @@
 //
 // Описание модуля:
 // Диалог ENTROTOOLS_BLOCKS_IMPORT.
-// Источник определения — DWG, если в нём ровно один именованный блок; иначе блок
-// из комбо текущего чертежа. «Таблица импорта» показывает сырой CSV, заголовки
+// Переключатель «Из модели» / «Из файла» выбирает, откуда читать определение.
+// В файле может быть несколько именованных блоков: их имена попадают в комбо.
+// «Таблица импорта» показывает сырой CSV, заголовки
 // переназначаются тем же меню, что у экспорта. «Превью» — полная схема блока:
 // незаданный атрибут синий и при вставке не перезаписывается.
 // Импорт создаёт вставки, только если назначены хотя бы две координаты X, Y, Z.
@@ -38,6 +39,7 @@ public:
 
 public slots:
     void BlockNameChanged(int index);
+    void SourceChanged(void);
     void DynPropsToggled(bool checked);
     void DelimiterChanged(void);
     void EncodingChanged(void);
@@ -51,6 +53,9 @@ public slots:
 
 private:
     void FillBlocks(const QString& preferredName);
+    void FillBlockCombo(const QStringList& names, const QString& preferredName);
+    void UpdateSourceUi(void);
+    bool FromFile(void) const;
     void ApplyFormat(void);
     void ReloadSchema(void);
     void ReloadCsv(void);
@@ -69,9 +74,7 @@ private:
     BlockCsvColumnMap m_map;
     QString m_separator;
     QString m_dwgPath;
-    QString m_dwgBlockName;
     bool m_cp1251;
-    bool m_useDwg;
 };
 
 #endif

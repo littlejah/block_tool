@@ -520,21 +520,20 @@ namespace
         return true;
     }
 
-    // Сколько в базе именованных определений, не считая анонимных и листов.
-    // onlyName/onlyId заполняются последним подходящим: при count == 1 это и есть нужный блок.
-    int block_csv_named_blocks(AcDbDatabase* pDb, QString& onlyName, AcDbObjectId& onlyId)
+    // Имена определений базы: без анонимных, без листов и без технических имён на «*».
+    QStringList block_csv_collect_block_names(AcDbDatabase* pDb)
     {
-        onlyName.clear();
-        onlyId = AcDbObjectId::kNull;
-        int count = 0;
+        QStringList names;
+        if (pDb == NULL)
+            return names;
 
         AcDbBlockTablePointer pTable(pDb, AcDb::kForRead);
         if (pTable.openStatus() != Acad::eOk)
-            return 0;
+            return names;
 
         AcDbBlockTableIterator* pIterator = NULL;
         if (pTable->newIterator(pIterator) != Acad::eOk || pIterator == NULL)
-            return 0;
+            return names;
 
         for (; !pIterator->done(); pIterator->step())
         {
@@ -547,16 +546,17 @@ namespace
             const QString name = hasName ? block_csv_from_nc(ncName) : QString();
             const bool skip = pRecord->isAnonymous() || pRecord->isLayout() || name.startsWith(QLatin1Char('*'));
             if (!skip && hasName)
-            {
-                ++count;
-                onlyName = name;
-                onlyId = pRecord->objectId();
-            }
+                names.append(name);
             pRecord->close();
         }
 
         delete pIterator;
-        return count;
+
+        std::sort(names.begin(), names.end(), [](const QString& left, const QString& right)
+            {
+                return QString::compare(left, right, Qt::CaseInsensitive) < 0;
+            });
+        return names;
     }
 
     // Ячейка строки, назначенная полю. Пустая строка — поле выключено, колонка
@@ -996,32 +996,42 @@ bool block_csv_schema_from_drawing(const QString& blockName, bool withDyn,
     return true;
 }
 
-// Файл только читается. Копирование определения в чертёж происходит позже, в insert,
-// и только если пользователь нажал «Импорт» и такого имени в чертеже ещё нет.
-bool block_csv_schema_from_dwg(const QString& path, bool withDyn,
-                               QString& blockName, QVector<BlockCsvField>& fields, QString& error)
+// Список для комбо в режиме «Из файла». Несколько определений — нормальный случай.
+QStringList block_csv_dwg_block_names(const QString& path, QString& error)
+{
+    error.clear();
+    AcDbDatabase* pDb = NULL;
+    if (!block_csv_open_dwg(path, pDb, error))
+        return QStringList();
+
+    const QStringList names = block_csv_collect_block_names(pDb);
+    delete pDb;
+    if (names.isEmpty())
+        error = QString::fromStdWString(L"В файле нет именованного определения блока.");
+    return names;
+}
+
+// Файл только читается. Копирование выбранного определения в чертёж происходит
+// позже, в insert, и только если такого имени в чертеже ещё нет.
+bool block_csv_schema_from_dwg(const QString& path, const QString& blockName, bool withDyn,
+                               QVector<BlockCsvField>& fields, QString& error)
 {
     fields.clear();
-    blockName.clear();
+    if (blockName.isEmpty())
+    {
+        error = QString::fromStdWString(L"Не выбран блок файла.");
+        return false;
+    }
 
     AcDbDatabase* pDb = NULL;
     if (!block_csv_open_dwg(path, pDb, error))
         return false;
 
     AcDbObjectId btrId;
-    const int count = block_csv_named_blocks(pDb, blockName, btrId);
-    if (count <= 0)
+    if (!block_csv_find_block(pDb, blockName, btrId))
     {
         delete pDb;
-        blockName.clear();
-        error = QString::fromStdWString(L"В файле нет именованного определения блока. Импорт невозможен.");
-        return false;
-    }
-    if (count > 1)
-    {
-        delete pDb;
-        blockName.clear();
-        error = QString::fromStdWString(L"В файле больше одного определения блока. Импорт невозможен.");
+        error = QString::fromStdWString(L"В файле нет блока «") + blockName + QString::fromStdWString(L"».");
         return false;
     }
 

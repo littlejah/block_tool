@@ -181,11 +181,14 @@ bool block_csv_prepare_export(const QString& blockName, bool withDyn,
 bool block_csv_schema_from_drawing(const QString& blockName, bool withDyn,
                                    QVector<BlockCsvField>& fields, QString& error);
 
-// Схема единственного именованного блока внешнего DWG.
-// Ноль определений или больше одного: error заполнен, blockName пустой, false.
-// Анонимные блоки и листы при подсчёте пропускаются. Файл в текущий чертёж не копируется.
-bool block_csv_schema_from_dwg(const QString& path, bool withDyn,
-                               QString& blockName, QVector<BlockCsvField>& fields, QString& error);
+// Имена неанонимных блоков внешнего DWG, без листов. Пустой список и error —
+// файл не открылся или именованных определений нет. В чертёж ничего не копируется.
+QStringList block_csv_dwg_block_names(const QString& path, QString& error);
+
+// Схема блока blockName во внешнем DWG. Анонимные определения и листы не ищутся.
+// Файл только читается; копирование в чертёж делает block_csv_insert_rows.
+bool block_csv_schema_from_dwg(const QString& path, const QString& blockName, bool withDyn,
+                               QVector<BlockCsvField>& fields, QString& error);
 
 // Прочитать CSV целиком. cp1251 — Windows-1251, иначе UTF-8 (метка BOM снимается).
 // Пустые строки выбрасываются. Кавычки и удвоенная кавычка внутри поля разбираются.
